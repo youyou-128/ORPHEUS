@@ -11,6 +11,7 @@ This log records tested changes and their acceptance status. Entries are grouped
 - Headless tests cover separate resident rooms and a C++ client connected to the Rust debugger over loopback. Live gameplay and visual acceptance remain manual.
 - Protocol v2 uses page and match subscriptions. The server sends an immediate snapshot followed by 500 ms updates, and the ImGui client drains framed responses into its receive queue without manual refresh. Match details now use a separate ImGui window.
 - The match Inspector can subscribe to one player's mounted StateScript VM. It shows graph instances, parent links, active states and observed graph/node sites, and can open a graph in the local StateScript viewer with observed nodes highlighted.
+- The inspector now drops stale player-script subscriptions when a hero disappears or changes, ignores snapshots for a different match or entity, and returns safely to the match actor list.
 
 ### Architecture Layering: Centralized STU Schema, Two-Phase StateScript Compile IR & Practice Range Fixes (2026-12-29)
 
