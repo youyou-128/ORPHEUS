@@ -84,6 +84,23 @@ impl RoomPeer {
 }
 
 impl CustomRooms {
+    #[cfg(feature = "made-in-haven")]
+    pub(super) fn debug_summary(&self) -> Vec<DebugRoomSummary> {
+        self.rooms
+            .iter()
+            .map(|(id, room)| DebugRoomSummary {
+                id: format!("{:016x}{:016x}", id[0], id[1]),
+                name: room.lobby.name().to_owned(),
+                players: room.lobby.members.len(),
+                status: if room.game.is_some() {
+                    "match"
+                } else {
+                    "lobby"
+                },
+            })
+            .collect()
+    }
+
     pub(super) fn register(&mut self, peer: RoomPeer) {
         self.peers.insert(peer.login.identity.session[0], peer);
     }
@@ -521,6 +538,15 @@ impl CustomRooms {
         }
         Ok(())
     }
+}
+
+#[cfg(feature = "made-in-haven")]
+#[derive(serde::Serialize)]
+pub(super) struct DebugRoomSummary {
+    pub id: String,
+    pub name: String,
+    pub players: usize,
+    pub status: &'static str,
 }
 
 fn prepare(room: &CustomRoom, lobby: &Lobby) -> Option<PreparedRoom> {

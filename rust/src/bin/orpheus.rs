@@ -60,6 +60,7 @@ const PLAY_USAGE: &str =
        [--account <name>] [--second-account <name>] [--host <ipv4>] [--game-host <host>]
        [--lobby-port <port>] [--game-port <port>] [--stall-port <port>]
        [--rpc-port <port>] [--second-rpc-port <port>] [--debug-port <port>]
+       [--debug-server-port <port>]
        [--debug-control] [--gm-events] [--log-level <level>] [--workshop-script <ow-file>]
        [--mod-script <lua-file>] [--ai-script <lua-file>]
 
@@ -72,6 +73,7 @@ const SERVE_USAGE: &str =
        [--locale <tag>] [--account <name>] [--second-account <name>] [--host <ipv4>]
        [--game-host <host>] [--lobby-port <port>] [--game-port <port>] [--stall-port <port>]
        [--rpc-port <port>] [--second-rpc-port <port>] [--debug-port <port>]
+       [--debug-server-port <port>]
        [--debug-control] [--gm-events] [--log-level <level>] [--junkenstein-validation <json>]
        [--workshop-script <ow-file>] [--mod-script <lua-file>] [--ai-script <lua-file>]
 
@@ -277,6 +279,9 @@ fn parse_server_options(
                 opts.config.debug_port = Some(parse_port(value, usage)?);
                 opts.debug_port_explicit = true;
             }
+            Some("--debug-server-port") => {
+                opts.config.debug_server_port = Some(parse_port(value, usage)?);
+            }
             Some("--log-level") => {
                 let raw = value
                     .into_string()
@@ -338,6 +343,12 @@ pub(crate) fn validate_inspector_flags(config: &ServerConfig, usage: &str) -> io
     }
     if config.gm_events && config.debug_port.is_none() {
         return Err(usage_error("--gm-events requires --debug-port", usage));
+    }
+    if config.debug_server_port.is_some() && !cfg!(feature = "made-in-haven") {
+        return Err(usage_error(
+            "--debug-server-port requires a build with --features made-in-haven",
+            usage,
+        ));
     }
     Ok(())
 }
@@ -834,6 +845,10 @@ pub(crate) fn print_server_banner(
         if gm_events_enabled {
             println!("Local event publisher http://{address}/gm");
         }
+    }
+    #[cfg(feature = "made-in-haven")]
+    if let Some(address) = server.debug_server_addr() {
+        println!("Native debugger TCP {address}");
     }
     if ai_script_configured {
         let status = server.ai_policy_status()?;

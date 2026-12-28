@@ -155,6 +155,15 @@ pub(super) enum RoomCommand {
         generation: u64,
         reply: mpsc::SyncSender<bool>,
     },
+    #[cfg(feature = "made-in-haven")]
+    InspectMatch {
+        reply: mpsc::SyncSender<io::Result<super::debugger::MatchDetail>>,
+    },
+    #[cfg(feature = "made-in-haven")]
+    InspectPlayerScript {
+        entity: u32,
+        reply: mpsc::SyncSender<io::Result<super::debugger::PlayerScriptDetail>>,
+    },
     #[cfg(any(test, feature = "inspector"))]
     DebugSnapshot {
         control_enabled: bool,
@@ -189,12 +198,16 @@ pub(super) enum RoomCommand {
 
 /// Handle held by the light UDP router for one full-lifecycle resident room thread.
 pub(super) struct ResidentRoomHandle {
+    #[cfg(feature = "made-in-haven")]
+    pub(super) summary: Option<super::debugger::MatchSummary>,
     pub(super) tx: mpsc::Sender<RoomCommand>,
     handle: Option<JoinHandle<()>>,
 }
 
 impl ResidentRoomHandle {
     pub(super) fn spawn(id: MatchId, room: Room, tables: SharedRouterTables) -> io::Result<Self> {
+        #[cfg(feature = "made-in-haven")]
+        let summary = super::debugger::MatchSummary::prepared(id, &room);
         let (tx, rx) = mpsc::channel();
         let name = format!("orpheus-room-{:08x}", id[0] as u32);
         orpheus_core::log_debug!(
@@ -207,6 +220,8 @@ impl ResidentRoomHandle {
             actor.run(rx);
         })?;
         Ok(Self {
+            #[cfg(feature = "made-in-haven")]
+            summary,
             tx,
             handle: Some(handle),
         })
@@ -1213,6 +1228,14 @@ impl ResidentRoom {
                     false
                 };
                 if reply.send(swapped).is_err() { /* receiver disconnected */ }
+            }
+            #[cfg(feature = "made-in-haven")]
+            RoomCommand::InspectMatch { reply } => {
+                let _ = reply.try_send(super::debugger::inspect(&self.room, self.clock.frame()));
+            }
+            #[cfg(feature = "made-in-haven")]
+            RoomCommand::InspectPlayerScript { entity, reply } => {
+                let _ = reply.try_send(super::debugger::inspect_player_script(&self.room, entity));
             }
             #[cfg(any(test, feature = "inspector"))]
             RoomCommand::DebugSnapshot {

@@ -16,6 +16,10 @@ use std::{
 };
 
 mod custom_rooms;
+#[cfg(feature = "made-in-haven")]
+mod debugger;
+#[cfg(feature = "made-in-haven")]
+mod debugger_protocol;
 pub mod handler;
 #[cfg(feature = "inspector")]
 mod host_console;
@@ -27,6 +31,8 @@ mod social;
 mod social_handlers;
 
 use custom_rooms::{CustomRooms, RoomEvent, RoomPeer};
+#[cfg(feature = "made-in-haven")]
+use debugger::DebugServer;
 use orpheus_lobby::published_events::PublishedEvents;
 
 use crate::{
@@ -114,6 +120,9 @@ pub struct ServerConfig {
     pub rpc_port: u16,
     pub second_rpc_port: u16,
     pub debug_port: Option<u16>,
+    /// TCP port for the native debugger protocol. Compiled only with
+    /// `--features made-in-haven`.
+    pub debug_server_port: Option<u16>,
     pub debug_control: bool,
     pub gm_events: bool,
     pub junkenstein_validation: Option<PathBuf>,
@@ -139,6 +148,7 @@ impl ServerConfig {
             rpc_port: bnet_service::RPC_PORT,
             second_rpc_port: bnet_service::SECOND_RPC_PORT,
             debug_port: None,
+            debug_server_port: None,
             debug_control: false,
             gm_events: false,
             junkenstein_validation: None,
@@ -163,6 +173,8 @@ pub struct Server {
     mod_host: Option<Arc<Mutex<crate::mod_script::ModHost>>>,
     #[cfg(feature = "inspector")]
     debug: Option<DebugHttp>,
+    #[cfg(feature = "made-in-haven")]
+    debug_server: Option<DebugServer>,
 }
 
 impl Server {
@@ -190,6 +202,12 @@ impl Server {
             return Err(io::Error::new(
                 io::ErrorKind::Unsupported,
                 "--debug-port requires a build with --features inspector",
+            ));
+        }
+        if config.debug_server_port.is_some() && !cfg!(feature = "made-in-haven") {
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "--debug-server-port requires a build with --features made-in-haven",
             ));
         }
         if config.debug_control && !cfg!(feature = "inspector") {
@@ -533,6 +551,12 @@ impl Server {
         if lobby_cell.set(Arc::clone(&shared)).is_err() {
             // OnceLock already initialized.
         }
+        let _ = lobby_cell.set(Arc::clone(&shared));
+        #[cfg(feature = "made-in-haven")]
+        let debug_server = config
+            .debug_server_port
+            .map(|port| DebugServer::bind(port, Arc::clone(&shared)))
+            .transpose()?;
         let (stop_lobby, shutdown) = mpsc::channel();
         let lobby = thread::Builder::new()
             .name("orpheus-lobby".into())
@@ -550,6 +574,8 @@ impl Server {
             mod_host,
             #[cfg(feature = "inspector")]
             debug,
+            #[cfg(feature = "made-in-haven")]
+            debug_server,
         })
     }
 
@@ -579,6 +605,11 @@ impl Server {
         {
             None
         }
+    }
+
+    #[cfg(feature = "made-in-haven")]
+    pub fn debug_server_addr(&self) -> Option<SocketAddr> {
+        self.debug_server.as_ref().map(DebugServer::addr)
     }
 
     pub fn reload_ai_script(&self) -> io::Result<AiReloadReport> {
@@ -634,6 +665,13 @@ impl Server {
         let debug = self.debug.take().map_or(Ok(()), |mut debug| debug.stop());
         #[cfg(not(feature = "inspector"))]
         let debug = Ok(());
+        #[cfg(feature = "made-in-haven")]
+        let debug_server = self
+            .debug_server
+            .take()
+            .map_or(Ok(()), |mut server| server.stop());
+        #[cfg(not(feature = "made-in-haven"))]
+        let debug_server = Ok(());
         let bnet = self.bnet.stop();
         let second_bnet = self
             .second_bnet
@@ -655,7 +693,12 @@ impl Server {
                 .map_err(|_| io::Error::other("game worker still in use"))?
                 .stop()
         });
-        debug.and(bnet).and(second_bnet).and(lobby).and(game)
+        debug_server
+            .and(debug)
+            .and(bnet)
+            .and(second_bnet)
+            .and(lobby)
+            .and(game)
     }
 }
 

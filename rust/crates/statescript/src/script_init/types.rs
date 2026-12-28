@@ -683,11 +683,27 @@ pub struct RandomCheckpoint {
 pub struct NodeObservations {
     sites: BTreeMap<(u32, u16), bool>,
     truncated: bool,
+    #[cfg(feature = "node-observations")]
+    executions: VecDeque<NodeExecution>,
+    #[cfg(feature = "node-observations")]
+    next_execution_sequence: u64,
+}
+
+/// A recent node dispatch used by live debugger views.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct NodeExecution {
+    pub sequence: u64,
+    pub instance: u16,
+    pub graph: u32,
+    pub node: u16,
+    pub at_ms: u64,
 }
 
 impl NodeObservations {
     /// The observation limit used by ordinary diagnostic builds.
     pub const DEFAULT_SITE_LIMIT: usize = 128;
+    /// Maximum number of recent dispatches retained for a live debugger.
+    pub const EXECUTION_LIMIT: usize = 256;
 
     #[cfg(feature = "node-observations")]
     pub(super) const SITE_LIMIT: usize = if cfg!(feature = "extended-node-observations") {
@@ -705,6 +721,33 @@ impl NodeObservations {
 
     pub fn truncated(&self) -> bool {
         self.truncated
+    }
+
+    /// Recent node dispatches in execution order.
+    pub fn executions(&self) -> impl ExactSizeIterator<Item = NodeExecution> + '_ {
+        #[cfg(feature = "node-observations")]
+        {
+            self.executions.iter().copied()
+        }
+        #[cfg(not(feature = "node-observations"))]
+        {
+            [].iter().copied()
+        }
+    }
+
+    #[cfg(feature = "node-observations")]
+    pub(super) fn record_execution(&mut self, instance: u16, graph: u32, node: u16, at_ms: u64) {
+        self.next_execution_sequence = self.next_execution_sequence.wrapping_add(1);
+        if self.executions.len() == Self::EXECUTION_LIMIT {
+            self.executions.pop_front();
+        }
+        self.executions.push_back(NodeExecution {
+            sequence: self.next_execution_sequence,
+            instance,
+            graph,
+            node,
+            at_ms,
+        });
     }
 
     #[cfg(feature = "node-observations")]

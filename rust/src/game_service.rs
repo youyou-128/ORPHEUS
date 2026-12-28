@@ -55,6 +55,8 @@ use crate::{
     game_timing::WorkerTiming,
 };
 
+#[cfg(feature = "made-in-haven")]
+mod debugger;
 mod host_control;
 mod notices;
 mod peer;
@@ -101,11 +103,11 @@ use std::collections::BTreeMap;
 #[cfg(any(test, feature = "inspector"))]
 use crate::game_debug;
 
-#[cfg(any(test, feature = "inspector"))]
+#[cfg(any(test, feature = "inspector", feature = "made-in-haven"))]
 const DEBUG_WAIT: Duration = Duration::from_millis(250);
-#[cfg(any(test, feature = "inspector"))]
+#[cfg(any(test, feature = "inspector", feature = "made-in-haven"))]
 const MAX_DEBUG_ROOMS: usize = 16;
-#[cfg(any(test, feature = "inspector"))]
+#[cfg(any(test, feature = "inspector", feature = "made-in-haven"))]
 const MAX_DEBUG_ACTORS: usize = 64;
 
 #[derive(Debug)]
@@ -232,6 +234,21 @@ enum Request {
     DrainModChat {
         id: MatchId,
         reply: mpsc::SyncSender<Vec<String>>,
+    },
+    #[cfg(feature = "made-in-haven")]
+    ListMatches {
+        reply: mpsc::SyncSender<io::Result<debugger::MatchList>>,
+    },
+    #[cfg(feature = "made-in-haven")]
+    InspectMatch {
+        id: MatchId,
+        reply: mpsc::SyncSender<io::Result<debugger::MatchDetail>>,
+    },
+    #[cfg(feature = "made-in-haven")]
+    InspectPlayerScript {
+        id: MatchId,
+        entity: u32,
+        reply: mpsc::SyncSender<io::Result<debugger::PlayerScriptDetail>>,
     },
     #[cfg(any(test, feature = "inspector"))]
     Debug {

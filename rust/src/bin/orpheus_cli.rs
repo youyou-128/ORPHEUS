@@ -31,7 +31,8 @@ use crate::{
 pub(crate) const HOST_USAGE: &str =
     "Usage: orpheus host [--game <ow1-dir-or-exe>] [--runtime <dir>] [--data-dir <dir>]
        [--locale <tag>] [--host <ipv4>] [--game-host <host>] [--lobby-port <port>] [--game-port <port>]
-       [--stall-port <port>] [--rpc-port <port>] [--debug-port <port>] [--debug-control] [--gm-events]
+       [--stall-port <port>] [--rpc-port <port>] [--debug-port <port>]
+       [--debug-server-port <port>] [--debug-control] [--gm-events]
        [--log-level <level>] [--workshop-script <ow-file>] [--mod-script <lua-file>] [--dry-run]
 
 Dedicated LAN/host server launcher. Defaults --host to 0.0.0.0 so LAN players can
@@ -126,6 +127,9 @@ pub(crate) fn cmd_host(mut args: impl Iterator<Item = OsString>) -> io::Result<(
             Some("--rpc-port") => config.rpc_port = parse_port(value, HOST_USAGE)?,
             Some("--debug-port") => {
                 config.debug_port = Some(parse_port(value, HOST_USAGE)?);
+            }
+            Some("--debug-server-port") => {
+                config.debug_server_port = Some(parse_port(value, HOST_USAGE)?);
             }
             Some("--log-level") => {
                 let raw = value

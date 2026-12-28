@@ -33,6 +33,16 @@ impl<'graph, 'world, 'machine> Vm<'graph, 'world, 'machine> {
         if !self.observed_server_path(id, node) {
             return Ok(());
         }
+        #[cfg(feature = "node-observations")]
+        {
+            let graph = self.graph(id).index;
+            self.machine.snapshot.node_observations.record_execution(
+                id,
+                graph,
+                node.pos,
+                self.machine.snapshot.now_ms,
+            );
+        }
         if let Some(state) = self.state(key).filter(|state| state.active) {
             let kind = state.kind;
             if kind == StateKind::ForCode {

@@ -273,10 +273,10 @@ pub fn dump_lobby_message(msg: &LobbyMessage) {
 }
 
 pub fn dump_lobby_message_with((crc, id, fields): &LobbyMessage, options: DumpOptions) {
-    #[cfg(not(debug_assertions))]
+    #[cfg(not(feature = "lobby-debug"))]
     let _ = (crc, id, fields, options);
 
-    #[cfg(debug_assertions)]
+    #[cfg(feature = "lobby-debug")]
     {
         let seq = next_dump_seq();
         let rawopcode = ((*crc as u64) << 32) | (*id as u64);

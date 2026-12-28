@@ -467,7 +467,18 @@ pub struct ScriptDiagnosticSite {
 #[derive(Clone, Debug, Serialize)]
 pub struct ScriptNodeObservations {
     pub sites: Vec<ScriptNodeObservation>,
+    pub executions: Vec<ScriptNodeExecution>,
     pub truncated: bool,
+}
+
+#[cfg(any(test, feature = "inspector", feature = "test-support"))]
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct ScriptNodeExecution {
+    pub sequence: u64,
+    pub instance: u16,
+    pub graph: u32,
+    pub node: u16,
+    pub at_ms: u64,
 }
 
 #[cfg(any(test, feature = "inspector", feature = "test-support"))]
@@ -651,6 +662,16 @@ pub fn summarize_script_snapshot(
                         client_scope_skipped,
                     },
                 )
+                .collect(),
+            executions: observations
+                .executions()
+                .map(|event| ScriptNodeExecution {
+                    sequence: event.sequence,
+                    instance: event.instance,
+                    graph: event.graph,
+                    node: event.node,
+                    at_ms: event.at_ms,
+                })
                 .collect(),
         }
     });

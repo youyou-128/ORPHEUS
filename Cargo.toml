@@ -156,11 +156,12 @@ orpheus-sim = { path = "rust/crates/sim", features = ["test-support"] }
 
 [features]
 default = []
+made-in-haven = ["orpheus-sim/inspector"]
 lua-mods = ["dep:mlua", "dep:orpheus-lua-mod", "orpheus-physics/lua-mods", "orpheus-sim/lua-mods"]
 lua-debug = ["lua-mods", "orpheus-sim/lua-debug"]
 inspector = ["dep:orpheus-inspector", "orpheus-statescript/node-observations", "orpheus-physics/inspector", "orpheus-sim/inspector"]
 script-coverage = ["inspector", "orpheus-statescript/extended-node-observations", "orpheus-sim/script-coverage"]
-
+lobby-debug = []
 [dependencies]
 bevy_ecs = { version = "0.16.1", default-features = false, features = ["std"] }
 crc32fast = "1"

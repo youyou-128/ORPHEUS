@@ -1,5 +1,7 @@
 # Shared Behavior Contracts (`rust`)
 
+The [native debugger fixture](../fixtures/behavior/native-debugger-matches-v1.json) creates one unprepared room and two prepared matches. The headless test lists the prepared matches in ID order and checks that querying each match returns only its own actors. A selected-player StateScript subscription returns a bounded snapshot for that entity and reports an error when no VM is mounted. The optional C++ loopback test verifies script message decoding and recovery after an unknown match ID.
+
 The [assembly broadcast contract](../fixtures/behavior/custom-assembly-broadcasts-v1.json) checks controller and placement message order. In two payload rooms and six assault rooms it injects opening commands and verifies immediate pose and collision reset. The [door binding contract](../fixtures/behavior/assembly-room-door-bindings-v1.json) checks placement overrides, missing entities and the authored reset receiver.
 
 The [arena supply regression](../fixtures/behavior/room-directed-definition-v1.json) sends one external supply message after the regular quota is met. The original mode graph spends the credit and assigns the weight through the body listener. The phase timer is outside this scope.

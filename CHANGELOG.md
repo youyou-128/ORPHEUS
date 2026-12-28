@@ -4,6 +4,14 @@ This log records tested changes and their acceptance status. Entries are grouped
 
 ## Unreleased
 
+### Made in Haven native debugger
+
+- Added the opt-in `made-in-haven` server feature and loopback TCP debug endpoint. It uses length-prefixed Protobuf messages and does not use the legacy web inspector UI.
+- Matches reads prepared room metadata without collecting world snapshots. Inspect subscribes to one room for its tick, players, bots, teams, health and positions. Missing matches return an error and leave the session open.
+- Headless tests cover separate resident rooms and a C++ client connected to the Rust debugger over loopback. Live gameplay and visual acceptance remain manual.
+- Protocol v2 uses page and match subscriptions. The server sends an immediate snapshot followed by 500 ms updates, and the ImGui client drains framed responses into its receive queue without manual refresh. Match details now use a separate ImGui window.
+- The match Inspector can subscribe to one player's mounted StateScript VM. It shows graph instances, parent links, active states and observed graph/node sites, and can open a graph in the local StateScript viewer with observed nodes highlighted.
+
 ### Architecture Layering: Centralized STU Schema, Two-Phase StateScript Compile IR & Practice Range Fixes (2026-12-29)
 
 - **`orpheus-stu::schema` centralized STU registry (`2df03350`, `c9f90658`):** Consolidated all **462 `STU_XXXXXXXX` class hashes** and **733 `m_XXXXXXXX` field hashes** into `orpheus-stu::schema::{classes, fields}` (re-exported via `orpheus-statescript::schema` and `orpheus-sim::schema`). Eliminated all raw `STU_XXXXXXXX` / `m_XXXXXXXX` string literals across `orpheus-sim`, `orpheus-statescript` VM runtime/evaluator, `orpheus-runtime`, `orpheus-physics`, `orpheus-collision`, `orpheus-wire`, `orpheus-lobby`, `orpheus-bnet`, and `orpheus-core` (including dotted paths, JSON pointers, format strings, and `serde` rename attributes).

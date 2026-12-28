@@ -776,6 +776,46 @@ impl UdpRouter {
                 };
                 if reply.send(replies).is_err() { /* receiver disconnected */ }
             }
+            #[cfg(feature = "made-in-haven")]
+            Request::ListMatches { reply } => {
+                let rooms = self
+                    .residents
+                    .values()
+                    .filter_map(|room| room.summary.as_ref());
+                let _ = reply.try_send(Ok(super::debugger::list_matches(rooms)));
+            }
+            #[cfg(feature = "made-in-haven")]
+            Request::InspectMatch { id, reply } => {
+                // Forward the peer's reply channel directly. Never wait on the UDP router.
+                if let Some(room) = self.residents.get(&id).filter(|r| r.summary.is_some()) {
+                    if room
+                        .tx
+                        .send(RoomCommand::InspectMatch {
+                            reply: reply.clone(),
+                        })
+                        .is_ok()
+                    {
+                        return Ok(());
+                    }
+                }
+                let _ = reply.try_send(Err(super::debugger::missing_match()));
+            }
+            #[cfg(feature = "made-in-haven")]
+            Request::InspectPlayerScript { id, entity, reply } => {
+                if let Some(room) = self.residents.get(&id).filter(|r| r.summary.is_some()) {
+                    if room
+                        .tx
+                        .send(RoomCommand::InspectPlayerScript {
+                            entity,
+                            reply: reply.clone(),
+                        })
+                        .is_ok()
+                    {
+                        return Ok(());
+                    }
+                }
+                let _ = reply.try_send(Err(super::debugger::missing_match()));
+            }
             #[cfg(any(test, feature = "inspector"))]
             Request::Debug { reply } => {
                 let snapshot = self.debug_snapshot();

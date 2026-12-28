@@ -34,6 +34,19 @@ cd ORPHEUS
 cargo run --profile playtest --features "inspector,lua-mods" --bin orpheus -- play --windowed --debug-port 3726 --debug-control
 ```
 
+原生远程调试器支持查看大厅、活动对局和单局玩家及 Bot 快照。此功能默认不编译，使用 `made-in-haven` feature 启用服务端 TCP 协议（只绑定回环地址）。协议 v2 使用订阅方式推送快照。
+
+```powershell
+cargo run --profile playtest --features made-in-haven --bin orpheus -- serve --debug-server-port 3727
+```
+
+在 `D:\CODE\imgui_overlay` 中构建 `ui_test` 即可单独调试与 DLL 共用的 ImGui 界面。连接 `127.0.0.1:3727` 后，选择 `Lobby` 或 `Matches`。连接成功、切换页面或点击 `Refresh` 时只请求当前页。TCP 帧由 4 字节大端长度和 [Protobuf 消息](docs/remote_debugger.proto) 组成，消息上限为 64 KiB。
+
+- 连接后客户端立即订阅当前页面。切换页面或选中对局会替换订阅。服务端立即推送一份快照，此后每 500 毫秒推送更新。客户端在帧循环中收取消息并放入接收队列，无需手动刷新。
+- `Matches` 从路由器读取已就绪的对局登记信息，按 ID 排序，最多显示 16 局。打开列表不会向各房间请求快照。
+- 点击 `Inspect` 后，独立的 `Match Inspector` 窗口订阅该房间的玩家与 Bot 数据，最多显示 64 个实体。关闭详情窗口后自动切回对局列表订阅。超出显示上限时界面会提示。
+- 服务端通过握手声明 `match_detail` 能力。旧版 Protobuf 服务端只支持查看列表，旧版 JSON 客户端和服务端需同步更新。
+
 加载创意工坊或 Lua Mod（对局期间在服务端终端输入 `reload` 回车可热重载）：
 
 ```powershell

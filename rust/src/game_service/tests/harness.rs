@@ -2,6 +2,48 @@ use super::*;
 
 pub const MATCH: MatchId = [5, 8];
 
+#[cfg(feature = "made-in-haven")]
+pub fn debugger_fixture() -> GameService {
+    #[derive(serde::Deserialize)]
+    struct Scenario {
+        unprepared: MatchId,
+        prepared: Vec<PreparedRoom>,
+    }
+    #[derive(serde::Deserialize)]
+    struct PreparedRoom {
+        id: MatchId,
+        walker_target: Option<[f64; 3]>,
+    }
+    let scenario: Scenario = serde_json::from_str(include_str!(
+        "../../../../fixtures/behavior/native-debugger-matches-v1.json"
+    ))
+    .unwrap();
+    let game = GameService::bind(local(), Arc::new(fixture())).unwrap();
+    game.open_match(scenario.unprepared, GameMap::practice_range(), player())
+        .unwrap();
+    for PreparedRoom { id, walker_target } in scenario.prepared {
+        let bots = walker_target
+            .into_iter()
+            .map(crate::game_bots::Bot::fixture_walker)
+            .collect();
+        game.request(|reply| {
+            Request::Open(Box::new(OpenRequest {
+                id,
+                map: GameMap::practice_range(),
+                players: player(),
+                world: Some(WorldStart::new(
+                    PreparedScene::fixture_for_bots(bots),
+                    PlayerCard::default(),
+                )),
+                reply,
+            }))
+        })
+        .unwrap()
+        .unwrap();
+    }
+    game
+}
+
 pub fn local() -> SocketAddr {
     "127.0.0.1:0".parse().unwrap()
 }

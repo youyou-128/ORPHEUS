@@ -367,6 +367,10 @@ pub struct CustomRoom {
 }
 
 impl CustomRoom {
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
     pub fn new(id: [u64; 2], name: &str, owner: u64, member: Member) -> Self {
         Self {
             id,

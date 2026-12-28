@@ -1,0 +1,149 @@
+syntax = "proto3";
+
+option optimize_for = LITE_RUNTIME;
+
+package orpheus.debugger.v1;
+
+// Every TCP frame is a 4-byte big-endian payload length followed by one Frame.
+message Frame {
+  oneof body {
+    Hello hello = 1;
+    GetLobby get_lobby = 2;
+    GetMatches get_matches = 3;
+    Disconnect disconnect = 4;
+    Ping ping = 5;
+    HelloAck hello_ack = 6;
+    LobbyState lobby_state = 7;
+    MatchesState matches_state = 8;
+    Error error = 9;
+    Pong pong = 10;
+    GetMatch get_match = 11;
+    MatchState match_state = 12;
+    SubscribeLobby subscribe_lobby = 13;
+    SubscribeMatches subscribe_matches = 14;
+    SubscribeMatch subscribe_match = 15;
+    Unsubscribe unsubscribe = 16;
+    SubscribePlayerScript subscribe_player_script = 17;
+    PlayerScriptState player_script_state = 18;
+  }
+}
+
+message Hello {
+  uint32 protocol = 1;
+  string build = 2;
+  repeated string capabilities = 3;
+}
+
+message HelloAck { uint32 protocol = 1; }
+message GetLobby {}
+message GetMatches {}
+// Requires the match_detail capability. Use the ID from MatchesState.
+message GetMatch { string id = 1; }
+message Disconnect {}
+message Ping {}
+message Pong {}
+message Error { string message = 1; }
+
+message LobbyState {
+  uint32 connected_players = 1;
+  repeated Room rooms = 2;
+}
+
+message Room {
+  string id = 1;
+  string name = 2;
+  string status = 3;
+  uint32 players = 4;
+}
+
+message MatchesState {
+  repeated Match matches = 1;
+  bool truncated = 2;
+}
+
+message Match {
+  string id = 1;
+  string name = 2;
+  string map = 3;
+  reserved 4;
+  reserved "actors";
+}
+
+message MatchState {
+  string id = 1;
+  uint32 tick = 2;
+  repeated Actor actors = 3;
+  bool truncated = 4;
+}
+
+message SubscribeLobby {}
+message SubscribeMatches {}
+message SubscribeMatch { string id = 1; }
+message Unsubscribe {}
+message SubscribePlayerScript {
+  string match_id = 1;
+  uint64 entity = 2;
+}
+
+message Actor {
+  uint64 entity = 1;
+  int32 team = 2;
+  bool alive = 3;
+  optional float health = 4;
+  optional float max_health = 5;
+  bool is_player = 6;
+  float x = 7;
+  float y = 8;
+  float z = 9;
+}
+
+message PlayerScriptState {
+  string match_id = 1;
+  uint64 entity = 2;
+  uint64 now_ms = 3;
+  repeated ScriptInstance instances = 4;
+  repeated ScriptNodeObservation node_observations = 5;
+  bool observations_truncated = 6;
+  bool instances_truncated = 7;
+  repeated ScriptVariable variables = 8;
+  bool variables_truncated = 9;
+  repeated ScriptNodeExecution recent_executions = 10;
+}
+
+message ScriptInstance {
+  uint32 id = 1;
+  uint32 graph = 2;
+  optional uint32 parent_instance = 3;
+  optional uint32 parent_state = 4;
+  repeated ActiveScriptState active_states = 5;
+  bool states_truncated = 6;
+  repeated ScriptVariable variables = 7;
+  bool variables_truncated = 8;
+}
+
+message ScriptVariable {
+  uint32 id = 1;
+  string value = 2;
+  bool resolved = 3;
+}
+
+message ActiveScriptState {
+  uint32 raw = 1;
+  string kind = 2;
+  uint32 activation = 3;
+  uint64 start_ms = 4;
+}
+
+message ScriptNodeObservation {
+  uint32 graph = 1;
+  uint32 node = 2;
+  bool client_scope_skipped = 3;
+}
+
+message ScriptNodeExecution {
+  uint64 sequence = 1;
+  uint32 instance = 2;
+  uint32 graph = 3;
+  uint32 node = 4;
+  uint64 at_ms = 5;
+}
