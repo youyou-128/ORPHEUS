@@ -276,6 +276,9 @@ fn serve_peer_with_state(
                     "debugger",
                     "request failed peer={peer:?} type={request_type}: {error}"
                 );
+                // Do not keep polling a subscription whose request just became
+                // invalid, for example after the inspected hero was replaced.
+                subscription = None;
                 write_error(&stream, peer, &error.to_string())?;
             }
         }
