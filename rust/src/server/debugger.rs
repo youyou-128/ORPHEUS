@@ -27,7 +27,8 @@ mod tests;
 
 const MAX_CLIENTS: usize = 8;
 const ACCEPT_POLL: Duration = Duration::from_millis(20);
-const SUBSCRIPTION_INTERVAL: Duration = Duration::from_millis(500);
+const SUBSCRIPTION_INTERVAL: Duration = Duration::from_millis(100);
+const READ_IDLE_POLL: Duration = Duration::from_millis(25);
 
 #[derive(Clone)]
 enum Subscription {
@@ -367,7 +368,7 @@ fn read_frame(stream: &TcpStream, stopping: &AtomicBool) -> io::Result<Option<pr
     let mut reader = stream;
     // A cloned socket's shutdown need not wake a blocking Winsock read.
     // Check for shutdown between idle waits, never restart a partially read frame.
-    stream.set_read_timeout(Some(Duration::from_millis(500)))?;
+    stream.set_read_timeout(Some(READ_IDLE_POLL))?;
     loop {
         if stopping.load(Ordering::Acquire) {
             return Ok(None);
@@ -401,7 +402,7 @@ fn read_frame(stream: &TcpStream, stopping: &AtomicBool) -> io::Result<Option<pr
     }
     let mut payload = vec![0_u8; length];
     reader.read_exact(&mut payload)?;
-    stream.set_read_timeout(Some(Duration::from_millis(500)))?;
+    stream.set_read_timeout(Some(READ_IDLE_POLL))?;
     protocol::Frame::decode(payload.as_slice())
         .map(Some)
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
