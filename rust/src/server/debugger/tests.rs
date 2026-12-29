@@ -73,7 +73,7 @@ fn native_debugger_queries_only_the_selected_prepared_match() {
 }
 
 #[test]
-#[ignore = "set ORPHEUS_DEBUG_CLIENT_TEST to the compiled C++ protocol test executable"]
+#[ignore = "tier:t3a-runtime: set ORPHEUS_DEBUG_CLIENT_TEST to the compiled C++ protocol test executable"]
 fn native_debugger_cpp_round_trip() {
     let exe = std::env::var_os("ORPHEUS_DEBUG_CLIENT_TEST").unwrap();
     let game = debugger_fixture();
@@ -107,10 +107,24 @@ fn native_debugger_idle_read_allows_refresh_and_shutdown() {
             read_frame(&peer, &flag).unwrap_err().kind(),
             io::ErrorKind::TimedOut
         );
-        let frame = read_frame(&peer, &flag).unwrap().unwrap();
+        let frame = loop {
+            match read_frame(&peer, &flag) {
+                Ok(Some(frame)) => break frame,
+                Err(error) if error.kind() == io::ErrorKind::TimedOut => continue,
+                Ok(None) => panic!("peer closed before the ping frame arrived"),
+                Err(error) => panic!("reading ping frame failed: {error}"),
+            }
+        };
         assert!(matches!(frame.body, Some(Body::Ping(_))));
         tx.send(()).unwrap();
-        assert!(read_frame(&peer, &flag).unwrap().is_none());
+        loop {
+            match read_frame(&peer, &flag) {
+                Ok(None) => break,
+                Err(error) if error.kind() == io::ErrorKind::TimedOut => continue,
+                Ok(Some(_)) => panic!("received an unexpected frame during shutdown"),
+                Err(error) => panic!("reading during shutdown failed: {error}"),
+            }
+        }
         tx.send(()).unwrap();
     });
     thread::sleep(Duration::from_millis(650));

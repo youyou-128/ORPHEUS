@@ -551,7 +551,6 @@ impl Server {
         if lobby_cell.set(Arc::clone(&shared)).is_err() {
             // OnceLock already initialized.
         }
-        let _ = lobby_cell.set(Arc::clone(&shared));
         #[cfg(feature = "made-in-haven")]
         let debug_server = config
             .debug_server_port

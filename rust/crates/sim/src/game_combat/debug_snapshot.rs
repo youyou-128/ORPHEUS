@@ -170,14 +170,17 @@ impl RoomSimulation {
                 with_create_movement: true,
                 published_movement: true,
                 hidden_by_script: false,
+                stage_pose_reveal_frame: None,
                 solid_wall: false,
+                solid_wall_bounds: None,
                 parent_pet: None,
                 ai_fire_cooldown: 0,
                 charge_ticks: 0,
+                autonomous_kind: None,
+                is_barrier: false,
                 receiver: None,
                 control_mover: None,
                 control_frame_offset: None,
-                companion: None,
                 relative_model_pose: None,
                 spawn_model_pose: None,
                 component: None,
@@ -201,7 +204,7 @@ impl RoomSimulation {
                 "Wall pillar"
             } else if pet.control_mover.is_some() {
                 "Controlled pet"
-            } else if pet.companion.is_some() {
+            } else if pet.autonomous_kind.is_some() {
                 "Companion"
             } else {
                 "Pet"

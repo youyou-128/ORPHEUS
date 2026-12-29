@@ -76,15 +76,12 @@ impl<'graph, 'world, 'machine> Vm<'graph, 'world, 'machine> {
         }
         self.spend("node execution")?;
         #[cfg(feature = "node-observations")]
-        {
-            let graph = self.graph(id).index;
-            self.machine.snapshot.node_observations.record_execution(
-                id,
-                graph,
-                node.pos,
-                self.machine.snapshot.now_ms,
-            );
-        }
+        self.machine.snapshot.node_observations.record_execution(
+            id,
+            self.graph(id).index,
+            node.pos,
+            self.machine.snapshot.now_ms,
+        );
         if is_entry(node) || node.declares_forward_action() {
             return self.follow(id, node, "m_outPlug", None, depth);
         }
