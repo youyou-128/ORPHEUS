@@ -38,7 +38,8 @@ message HelloAck { uint32 protocol = 1; }
 message GetLobby {}
 message GetMatches {}
 // Requires the match_detail capability. Use the ID from MatchesState.
-message GetMatch { string id = 1; }
+// entities_only requires the match_entities capability. False selects players and bots.
+message GetMatch { string id = 1; bool entities_only = 2; }
 message Disconnect {}
 message Ping {}
 message Pong {}
@@ -74,11 +75,28 @@ message MatchState {
   uint32 tick = 2;
   repeated Actor actors = 3;
   bool truncated = 4;
+  bool entities_only = 5;
+  repeated WorldEntity entities = 6;
+}
+
+message WorldEntity {
+  uint32 entity = 1;
+  uint64 definition = 2;
+  string name = 3;
+  string kind = 4;
+  uint32 owner = 5;
+  uint32 team = 6;
+  optional uint32 parent = 7;
+  optional float health = 8;
+  optional float max_health = 9;
+  float x = 10;
+  float y = 11;
+  float z = 12;
 }
 
 message SubscribeLobby {}
 message SubscribeMatches {}
-message SubscribeMatch { string id = 1; }
+message SubscribeMatch { string id = 1; bool entities_only = 2; }
 message Unsubscribe {}
 message SubscribePlayerScript {
   string match_id = 1;

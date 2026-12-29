@@ -90,6 +90,8 @@ pub struct GetMatches {}
 pub struct GetMatch {
     #[prost(string, tag = "1")]
     pub id: String,
+    #[prost(bool, tag = "2")]
+    pub entities_only: bool,
 }
 
 #[derive(Clone, PartialEq, Message)]
@@ -100,6 +102,8 @@ pub struct SubscribeMatches {}
 pub struct SubscribeMatch {
     #[prost(string, tag = "1")]
     pub id: String,
+    #[prost(bool, tag = "2")]
+    pub entities_only: bool,
 }
 #[derive(Clone, PartialEq, Message)]
 pub struct Unsubscribe {}
@@ -175,6 +179,38 @@ pub struct MatchState {
     pub actors: Vec<Actor>,
     #[prost(bool, tag = "4")]
     pub truncated: bool,
+    #[prost(bool, tag = "5")]
+    pub entities_only: bool,
+    #[prost(message, repeated, tag = "6")]
+    pub entities: Vec<WorldEntity>,
+}
+
+#[derive(Clone, PartialEq, Message)]
+pub struct WorldEntity {
+    #[prost(uint32, tag = "1")]
+    pub entity: u32,
+    #[prost(uint64, tag = "2")]
+    pub definition: u64,
+    #[prost(string, tag = "3")]
+    pub name: String,
+    #[prost(string, tag = "4")]
+    pub kind: String,
+    #[prost(uint32, tag = "5")]
+    pub owner: u32,
+    #[prost(uint32, tag = "6")]
+    pub team: u32,
+    #[prost(uint32, optional, tag = "7")]
+    pub parent: Option<u32>,
+    #[prost(float, optional, tag = "8")]
+    pub health: Option<f32>,
+    #[prost(float, optional, tag = "9")]
+    pub max_health: Option<f32>,
+    #[prost(float, tag = "10")]
+    pub x: f32,
+    #[prost(float, tag = "11")]
+    pub y: f32,
+    #[prost(float, tag = "12")]
+    pub z: f32,
 }
 
 #[derive(Clone, PartialEq, Message)]

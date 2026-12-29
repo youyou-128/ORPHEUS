@@ -31,15 +31,30 @@ fn native_debugger_queries_only_the_selected_prepared_match() {
         format!("{}é{}", "0".repeat(15), "1".repeat(15)),
     ] {
         assert_eq!(
-            snapshot_match(&game, bad).unwrap_err().kind(),
+            snapshot_match(&game, bad, false).unwrap_err().kind(),
             io::ErrorKind::InvalidInput
         );
     }
     assert_eq!(
-        snapshot_match(&game, "0".repeat(32)).unwrap_err().kind(),
+        snapshot_match(&game, "0".repeat(32), true)
+            .unwrap_err()
+            .kind(),
         io::ErrorKind::NotFound
     );
-    let detail = snapshot_match(&game, first.clone()).unwrap();
+    let detail = snapshot_match(&game, first.clone(), false).unwrap();
+    assert!(!detail.entities_only && detail.entities.is_empty());
+    let page = snapshot_match(&game, first.clone(), true).unwrap();
+    assert!(page.entities_only && page.actors.is_empty() && !page.truncated);
+    assert_eq!(page.entities.len(), 1);
+    assert_eq!(page.entities[0].owner, 701);
+    assert_eq!(page.entities[0].definition, 4294967312);
+    assert_eq!(page.entities[0].z, -4.5);
+    assert!(
+        snapshot_match(&game, second.clone(), true)
+            .unwrap()
+            .entities
+            .is_empty()
+    );
     assert_eq!(&detail.id, first);
     assert!(!detail.truncated);
     assert!(
@@ -48,7 +63,7 @@ fn native_debugger_queries_only_the_selected_prepared_match() {
             .iter()
             .any(|a| !a.is_player && a.health.is_some())
     );
-    let other = snapshot_match(&game, second.clone()).unwrap();
+    let other = snapshot_match(&game, second.clone(), false).unwrap();
     assert!(other.actors.iter().all(|a| a.is_player));
     assert!(matches!(
         game.debug_player_script(script_probe.match_id, script_probe.entity),

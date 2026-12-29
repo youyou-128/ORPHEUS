@@ -2,7 +2,8 @@
   "unprepared": [5, 7],
   "prepared": [
     { "id": [5, 9], "walker_target": null },
-    { "id": [5, 8], "walker_target": [0.0, 0.0, 10.0] }
+    { "id": [5, 8], "walker_target": [0.0, 0.0, 10.0],
+      "pet": { "owner": 701, "definition": 4294967312, "position": [3.25, 1.0, -4.5] } }
   ],
   "script_probe": {
     "match_id": [5, 8],

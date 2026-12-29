@@ -157,6 +157,7 @@ pub(super) enum RoomCommand {
     },
     #[cfg(feature = "made-in-haven")]
     InspectMatch {
+        entities_only: bool,
         reply: mpsc::SyncSender<io::Result<super::debugger::MatchDetail>>,
     },
     #[cfg(feature = "made-in-haven")]
@@ -1230,8 +1231,15 @@ impl ResidentRoom {
                 if reply.send(swapped).is_err() { /* receiver disconnected */ }
             }
             #[cfg(feature = "made-in-haven")]
-            RoomCommand::InspectMatch { reply } => {
-                let _ = reply.try_send(super::debugger::inspect(&self.room, self.clock.frame()));
+            RoomCommand::InspectMatch {
+                entities_only,
+                reply,
+            } => {
+                let _ = reply.try_send(super::debugger::inspect(
+                    &self.room,
+                    self.clock.frame(),
+                    entities_only,
+                ));
             }
             #[cfg(feature = "made-in-haven")]
             RoomCommand::InspectPlayerScript { entity, reply } => {

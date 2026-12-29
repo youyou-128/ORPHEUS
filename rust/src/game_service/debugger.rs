@@ -1,6 +1,6 @@
 //! Read-only queries for the native debugger. Only the requesting peer waits.
 use super::{DEBUG_WAIT, GameService, MAX_DEBUG_ACTORS, MAX_DEBUG_ROOMS, MatchId, Request, Room};
-use crate::game_debug::Actor;
+use crate::game_debug::{Actor, DebugWorldEntity};
 use std::{io, sync::mpsc};
 
 #[derive(Clone)]
@@ -38,6 +38,7 @@ pub(super) fn list_matches<'a>(rooms: impl Iterator<Item = &'a MatchSummary>) ->
 pub(crate) struct MatchDetail {
     pub tick: u32,
     pub actors: Vec<Actor>,
+    pub entities: Vec<DebugWorldEntity>,
     pub truncated: bool,
 }
 
@@ -50,10 +51,29 @@ pub(super) fn missing_match() -> io::Error {
     io::Error::new(io::ErrorKind::NotFound, "Match is no longer active")
 }
 
-pub(super) fn inspect(room: &Room, tick: u32) -> io::Result<MatchDetail> {
+pub(super) fn inspect(room: &Room, tick: u32, entities_only: bool) -> io::Result<MatchDetail> {
     // A diagnostic failure must not retire a running room.
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let world = room.world.as_ref().ok_or_else(missing_match)?;
+        if entities_only {
+            // With bounded names the largest page fits the 64 KiB debugger frame.
+            const LIMIT: usize = 256;
+            let mut entities: Vec<_> = world
+                .scene
+                .simulation()
+                .debug_world_entities()
+                .take(LIMIT + 1)
+                .collect();
+            let truncated = entities.len() > LIMIT;
+            entities.truncate(LIMIT);
+            entities.sort_unstable_by_key(|row| (row.owner, row.entity));
+            return Ok(MatchDetail {
+                tick,
+                actors: Vec::new(),
+                entities,
+                truncated,
+            });
+        }
         // The scene iterator includes both players and bots.
         let actors = world.scene.bot_actors().map_err(io::Error::other)?;
         let truncated = actors.len() > MAX_DEBUG_ACTORS;
@@ -62,6 +82,7 @@ pub(super) fn inspect(room: &Room, tick: u32) -> io::Result<MatchDetail> {
         Ok(MatchDetail {
             tick,
             actors,
+            entities: Vec::new(),
             truncated,
         })
     }))
@@ -113,8 +134,12 @@ impl GameService {
         self.query_debugger(|reply| Request::ListMatches { reply })
     }
 
-    pub(crate) fn debug_match(&self, id: MatchId) -> io::Result<MatchDetail> {
-        self.query_debugger(|reply| Request::InspectMatch { id, reply })
+    pub(crate) fn debug_match(&self, id: MatchId, entities_only: bool) -> io::Result<MatchDetail> {
+        self.query_debugger(|reply| Request::InspectMatch {
+            id,
+            entities_only,
+            reply,
+        })
     }
 
     pub(crate) fn debug_player_script(

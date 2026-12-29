@@ -785,12 +785,17 @@ impl UdpRouter {
                 let _ = reply.try_send(Ok(super::debugger::list_matches(rooms)));
             }
             #[cfg(feature = "made-in-haven")]
-            Request::InspectMatch { id, reply } => {
+            Request::InspectMatch {
+                id,
+                entities_only,
+                reply,
+            } => {
                 // Forward the peer's reply channel directly. Never wait on the UDP router.
                 if let Some(room) = self.residents.get(&id).filter(|r| r.summary.is_some()) {
                     if room
                         .tx
                         .send(RoomCommand::InspectMatch {
+                            entities_only,
                             reply: reply.clone(),
                         })
                         .is_ok()

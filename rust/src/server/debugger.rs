@@ -34,7 +34,7 @@ const READ_IDLE_POLL: Duration = Duration::from_millis(25);
 enum Subscription {
     Lobby,
     Matches,
-    Match(String),
+    Match(protocol::SubscribeMatch),
     PlayerScript { match_id: String, entity: u32 },
 }
 
@@ -159,6 +159,7 @@ fn serve_peer_with_state(
                     "lobby".to_owned(),
                     "matches".to_owned(),
                     "match_detail".to_owned(),
+                    "match_entities".to_owned(),
                     "player_script".to_owned(),
                 ],
             })),
@@ -214,7 +215,8 @@ fn serve_peer_with_state(
             Body::GetLobby(_) => collect(&mut get_lobby).map(Body::LobbyState),
             Body::GetMatches(_) => collect(|| snapshot_matches(game)).map(Body::MatchesState),
             Body::GetMatch(query) => {
-                collect(|| snapshot_match(game, query.id)).map(Body::MatchState)
+                collect(|| snapshot_match(game, query.id, query.entities_only))
+                    .map(Body::MatchState)
             }
             Body::SubscribeLobby(_) => {
                 subscription = Some(Subscription::Lobby);
@@ -227,9 +229,10 @@ fn serve_peer_with_state(
                 collect(|| snapshot_matches(game)).map(Body::MatchesState)
             }
             Body::SubscribeMatch(query) => {
-                subscription = Some(Subscription::Match(query.id.clone()));
+                subscription = Some(Subscription::Match(query.clone()));
                 next_update = Instant::now() + SUBSCRIPTION_INTERVAL;
-                collect(|| snapshot_match(game, query.id)).map(Body::MatchState)
+                collect(|| snapshot_match(game, query.id, query.entities_only))
+                    .map(Body::MatchState)
             }
             Body::SubscribePlayerScript(query) => {
                 let entity = u32::try_from(query.entity).map_err(|_| {
@@ -293,8 +296,9 @@ fn subscribed_snapshot(
     match subscription {
         Subscription::Lobby => collect(get_lobby).map(Body::LobbyState),
         Subscription::Matches => collect(|| snapshot_matches(game)).map(Body::MatchesState),
-        Subscription::Match(id) => {
-            collect(|| snapshot_match(game, id.clone())).map(Body::MatchState)
+        Subscription::Match(query) => {
+            collect(|| snapshot_match(game, query.id.clone(), query.entities_only))
+                .map(Body::MatchState)
         }
         Subscription::PlayerScript { match_id, entity } => {
             collect(|| snapshot_player_script(game, match_id.clone(), *entity))
@@ -453,7 +457,11 @@ fn snapshot_matches(game: &GameService) -> io::Result<protocol::MatchesState> {
     })
 }
 
-fn snapshot_match(game: &GameService, id: String) -> io::Result<protocol::MatchState> {
+fn snapshot_match(
+    game: &GameService,
+    id: String,
+    entities_only: bool,
+) -> io::Result<protocol::MatchState> {
     let invalid = || io::Error::new(io::ErrorKind::InvalidInput, "Invalid match ID");
     if id.len() != 32 || !id.bytes().all(|c| c.is_ascii_hexdigit()) {
         return Err(invalid());
@@ -462,7 +470,25 @@ fn snapshot_match(game: &GameService, id: String) -> io::Result<protocol::MatchS
         u64::from_str_radix(&id[..16], 16).map_err(|_| invalid())?,
         u64::from_str_radix(&id[16..], 16).map_err(|_| invalid())?,
     ];
-    let detail = game.debug_match(key)?;
+    let detail = game.debug_match(key, entities_only)?;
+    let entities = detail
+        .entities
+        .into_iter()
+        .map(|row| protocol::WorldEntity {
+            entity: row.entity,
+            definition: row.definition,
+            name: row.name,
+            kind: row.kind.to_owned(),
+            owner: row.owner,
+            team: row.team.into(),
+            parent: row.parent,
+            health: row.health.map(|v| v as f32),
+            max_health: row.max_health.map(|v| v as f32),
+            x: row.position[0] as f32,
+            y: row.position[1] as f32,
+            z: row.position[2] as f32,
+        })
+        .collect();
     let actors = detail
         .actors
         .into_iter()
@@ -482,6 +508,8 @@ fn snapshot_match(game: &GameService, id: String) -> io::Result<protocol::MatchS
         id,
         tick: detail.tick,
         actors,
+        entities_only,
+        entities,
         truncated: detail.truncated,
     })
 }

@@ -242,6 +242,7 @@ enum Request {
     #[cfg(feature = "made-in-haven")]
     InspectMatch {
         id: MatchId,
+        entities_only: bool,
         reply: mpsc::SyncSender<io::Result<debugger::MatchDetail>>,
     },
     #[cfg(feature = "made-in-haven")]

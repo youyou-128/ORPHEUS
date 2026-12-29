@@ -13,6 +13,13 @@ pub fn debugger_fixture() -> GameService {
     struct PreparedRoom {
         id: MatchId,
         walker_target: Option<[f64; 3]>,
+        pet: Option<Pet>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Pet {
+        owner: u32,
+        definition: u64,
+        position: [f64; 3],
     }
     let scenario: Scenario = serde_json::from_str(include_str!(
         "../../../../fixtures/behavior/native-debugger-matches-v1.json"
@@ -21,20 +28,28 @@ pub fn debugger_fixture() -> GameService {
     let game = GameService::bind(local(), Arc::new(fixture())).unwrap();
     game.open_match(scenario.unprepared, GameMap::practice_range(), player())
         .unwrap();
-    for PreparedRoom { id, walker_target } in scenario.prepared {
+    for PreparedRoom {
+        id,
+        walker_target,
+        pet,
+    } in scenario.prepared
+    {
         let bots = walker_target
             .into_iter()
             .map(crate::game_bots::Bot::fixture_walker)
             .collect();
+        let mut scene = PreparedScene::fixture_for_bots(bots);
+        if let Some(pet) = pet {
+            scene
+                .simulation_mut()
+                .fixture_debug_pet(pet.owner, pet.definition, pet.position);
+        }
         game.request(|reply| {
             Request::Open(Box::new(OpenRequest {
                 id,
                 map: GameMap::practice_range(),
                 players: player(),
-                world: Some(WorldStart::new(
-                    PreparedScene::fixture_for_bots(bots),
-                    PlayerCard::default(),
-                )),
+                world: Some(WorldStart::new(scene, PlayerCard::default())),
                 reply,
             }))
         })

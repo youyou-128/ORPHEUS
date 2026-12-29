@@ -142,6 +142,107 @@ impl RoomSimulation {
         }
     }
 
+    #[cfg(feature = "test-support")]
+    pub fn fixture_debug_pet(&mut self, owner: u32, definition: u64, position: [f64; 3]) {
+        let wire = super::deployables::next_pet_wire_id();
+        // Fixture entities intentionally bypass authored create-payload validation.
+        // Minimal fixture schemas often omit the component layout needed by the
+        // production spawn path, while the debugger only needs registry-backed state.
+        let ecs_entity = self.world.spawn_empty().id();
+        self.insert_pet_entity(
+            wire,
+            super::deployables::RoomPet {
+                owner,
+                authored_owner: Some(owner),
+                owner_component: true,
+                actor_flags: 0,
+                ecs_entity,
+                team: 0,
+                definition,
+                attach: None,
+                local_offset: None,
+                position,
+                velocity: [0.0; 3],
+                yaw: 0,
+                pitch: 0,
+                vitals: None,
+                create_components: (false, false),
+                with_create_movement: true,
+                published_movement: true,
+                hidden_by_script: false,
+                solid_wall: false,
+                parent_pet: None,
+                ai_fire_cooldown: 0,
+                charge_ticks: 0,
+                receiver: None,
+                control_mover: None,
+                control_frame_offset: None,
+                companion: None,
+                relative_model_pose: None,
+                spawn_model_pose: None,
+                component: None,
+                retirement_requested: false,
+            },
+        );
+    }
+
+    /// Barriers and wall pillars already have a wire ID in one of these registries.
+    /// Reading the registries directly also includes objects without health or a VM.
+    pub fn debug_world_entities(
+        &self,
+    ) -> impl Iterator<Item = crate::game_debug::DebugWorldEntity> + '_ {
+        use crate::game_debug::DebugWorldEntity;
+        let graphs = self.deployable_graphs();
+        let pets = self.iter_pets().map(|(entity, pet)| DebugWorldEntity {
+            entity,
+            definition: pet.definition,
+            name: String::new(),
+            kind: if pet.solid_wall {
+                "Wall pillar"
+            } else if pet.control_mover.is_some() {
+                "Controlled pet"
+            } else if pet.companion.is_some() {
+                "Companion"
+            } else {
+                "Pet"
+            },
+            owner: pet.pet_owner().unwrap_or(pet.owner),
+            team: pet.team,
+            parent: pet.parent_pet.or(pet.attach),
+            health: pet.vitals.as_ref().map(|v| v.total()),
+            max_health: pet.vitals.as_ref().map(|v| v.maximum()),
+            position: pet.position,
+        });
+        let deployables = self
+            .iter_deployables()
+            .map(|(entity, dep)| DebugWorldEntity {
+                entity,
+                definition: dep.definition,
+                name: String::new(),
+                kind: if dep.native_projectile_token.is_some() {
+                    "Projectile"
+                } else {
+                    "Deployable"
+                },
+                owner: dep.owner,
+                team: dep.team,
+                parent: dep.pet_owner,
+                health: dep.vitals.as_ref().map(|v| v.total()),
+                max_health: dep.vitals.as_ref().map(|v| v.maximum()),
+                position: dep.position,
+            });
+        pets.chain(deployables).map(move |mut row| {
+            if let Some(body) = graphs.as_ref().and_then(|(g, _)| {
+                g.entity_body(row.definition)
+                    .or_else(|| g.bodies().get(&row.definition))
+            }) {
+                // Bound the UTF-8 payload per row even with a custom graph bundle.
+                row.name = body.name.chars().take(32).collect();
+            }
+            row
+        })
+    }
+
     pub fn debug_pets(&self) -> Vec<DebugPet> {
         let mut pets: Vec<DebugPet> = self
             .iter_pets()

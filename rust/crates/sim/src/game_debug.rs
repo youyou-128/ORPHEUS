@@ -140,6 +140,21 @@ pub struct Room {
     pub recent_defense_events: Vec<DebugDefenseEvent>,
 }
 
+/// One wire entity in the room's pet or deployable registry.
+#[cfg(any(test, feature = "inspector", feature = "test-support"))]
+pub struct DebugWorldEntity {
+    pub entity: u32,
+    pub definition: u64,
+    pub name: String,
+    pub kind: &'static str,
+    pub owner: u32,
+    pub team: u8,
+    pub parent: Option<u32>,
+    pub health: Option<f64>,
+    pub max_health: Option<f64>,
+    pub position: [f64; 3],
+}
+
 #[cfg(any(test, feature = "inspector", feature = "test-support"))]
 #[derive(Clone, Copy, Debug, Serialize)]
 pub struct DebugPet {

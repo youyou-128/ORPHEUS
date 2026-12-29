@@ -6,6 +6,7 @@ This log records tested changes and their acceptance status. Entries are grouped
 
 ### Made in Haven native debugger
 
+- Match Inspector now offers an on-demand Entities page for room pets and deployables, including controlled pets and individual wall pillars. It exposes ownership, definitions, positions and optional health through a backward-compatible protocol v2 extension.
 - Added the opt-in `made-in-haven` server feature and loopback TCP debug endpoint. It uses length-prefixed Protobuf messages and does not use the legacy web inspector UI.
 - Matches reads prepared room metadata without collecting world snapshots. Inspect subscribes to one room for its tick, players, bots, teams, health and positions. Missing matches return an error and leave the session open.
 - Headless tests cover separate resident rooms and a C++ client connected to the Rust debugger over loopback. Live gameplay and visual acceptance remain manual.
